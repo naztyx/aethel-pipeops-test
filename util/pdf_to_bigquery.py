@@ -12,7 +12,7 @@ load_dotenv()
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")
 TABLE_ID = "cit_703"
-GCP_KEY = os.path.join("priv", "ai-assessment-copilot-6e00d98b5c3e.json")
+GCP_KEY = os.getenv("GCP_KEY")
 PDF_FILE_PATH = "data\\CIT 703.pdf"
 
 # --- 1. PDF EXTRACTION FUNCTION ---
