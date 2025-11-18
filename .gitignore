@@ -1,4 +1,6 @@
 .env
+.gitignore
 __pycache__/
 venv/
 data/
+priv/

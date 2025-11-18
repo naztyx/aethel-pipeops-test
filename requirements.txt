@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+pydantic
+google-genai
+google-cloud-bigquery
+google-auth
+python-dotenv
+pypdf
+pandas
+requests
+typing-extensions
