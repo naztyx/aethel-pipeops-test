@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 import json
 import os
 
-# load_dotenv()
+load_dotenv()
 
 # --- CONFIGURATION ---   
 PROJECT_ID = os.getenv("PROJECT_ID") 
