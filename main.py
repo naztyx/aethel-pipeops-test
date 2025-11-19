@@ -8,7 +8,7 @@ from google.genai import types
 from dotenv import load_dotenv
 from util.retrieve_ref_from_bq import retrieved_texts
 
-load_dotenv() #comment out before deploying to Cloud Run
+# load_dotenv() #comment out before deploying to Cloud Run
 
 # --- Configuration ---
 API_KEY = os.getenv("GEMINI_API_KEY")
