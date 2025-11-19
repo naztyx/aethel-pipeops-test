@@ -156,16 +156,22 @@ def create_grading_prompt(req: GradingRequest, final_key: str) -> str:
     3.  Score Calculation: The 'overall_score' must be the sum of all 'score' fields in the 'criteria_breakdown'.
 
     --- GRADING PROTOCOL (Step-by-Step Execution) ---
- For each criterion in the GRADING RUBRIC (B), perform the following steps to populate the CriteriaBreakdownItem:
+    For each criterion in the GRADING RUBRIC (B), perform the following steps to populate the CriteriaBreakdownItem:
 
-1.  **IDENTIFY KEY POINTS:** Identify the specific factual and semantic points required by the criterion, derived only from the FINAL AUTHORITATIVE KEY (C).
-2.  **COMPARE & CALCULATE SCORE (CRITICAL):**
-    * **Core Semantic Alignment (60%):** Score is based on the proportion of functional definitions and structural elements captured. The Target text's definition of the lifecycle ("all through the development life-cycle") **MUST be treated as semantically equivalent** to the Key's definition ("commence with identification... and culminate in retirement"). Score must be based on the following three essential facts: **(1) Structural Definition/Activities, (2) Lifecycle Scope Equivalence, and (3) Initiation via Requirements.** Assign 20 points for each match, for a total of 60 points if all three are present.
-    * **Clarity & Precision of Language (30%):** Score is based on the quality, unambiguous phrasing, and directness of the language used by the student.
-    * **Comprehensive Scope & Purpose (10%):** Score is based strictly on the presence of the Key's specific enumerations: the explicit **Primary Purpose** (quality, productivity, etc.), the list of **Associated Products** (plans, documents), and the **Problem-Solving Steps.**
-3.  **GENERATE FEEDBACK:** Write specific, actionable feedback that directly justifies the assigned 'score' by referencing the key points that were present or missing in the Submission.
+    1.  IDENTIFY KEY POINTS: Identify the specific factual and semantic points required by the criterion, derived only from the FINAL AUTHORITATIVE KEY (C).
+    2.  COMPARE & CALCULATE SCORE (CRITICAL):
+        Core Semantic Alignment (60%): Score is based on the proportion of functional definitions and structural elements captured. 
+        The Target text's definition of the lifecycle ("all through the development life-cycle") 
+        MUST be treated as semantically equivalent to the Key's definition ("commence with identification... and culminate in retirement"). 
+        Score must be based on the following three essential facts: (1) Structural Definition/Activities, (2) Lifecycle Scope Equivalence, and 
+        (3) Initiation via Requirements. Assign 20 points for each match, for a total of 60 points if all three are present.
+        Clarity & Precision of Language (30%): Score is based on the quality, unambiguous phrasing, and directness of the language used by the student.
+        Comprehensive Scope & Purpose (10%): Score is based strictly on the presence of the Key's specific enumerations: the explicit Primary Purpose 
+        (quality, productivity, etc.), the list of Associated Products (plans, documents), and the Problem-Solving Steps.
+    3.  GENERATE FEEDBACK: Write specific, actionable feedback that directly justifies the assigned 'score' by referencing the key points that were present or missing in the Submission.
 
-4.  **ANOMALY CHECK:** If the submission is overly generic, lacks specific detail, or appears to be a verbatim copy of general knowledge (suggesting potential AI generation or plagiarism), set 'anomaly_flag' to True. Otherwise, set it to False.
+    4.  ANOMALY CHECK: If the submission is overly generic, lacks specific detail, or appears to be a verbatim copy of general knowledge 
+        (suggesting potential AI generation or plagiarism), set 'anomaly_flag' to True. Otherwise, set it to False.
 
     --- INPUT DATA ---
     A. STUDENT SUBMISSION (assignment_text):
@@ -188,7 +194,7 @@ def create_grading_prompt(req: GradingRequest, final_key: str) -> str:
 app = FastAPI(
     title="Aethel: AI Grading Co-Pilot API with RAG",
     version="1.0.1",
-    description="A high-performance API using FastAPI and Google's Generative AI models for instant, consistent, grounded assignment grading."
+    description="AETHEL: Advanced Educational Text and High-Integrity Evaluation Layer\nA high-performance API using FastAPI and Google's Generative AI models for instant, consistent, grounded assignment grading."
 )
 
 # --- API Endpoint ---

@@ -61,7 +61,6 @@ def upload_data_to_bigquery(data: list, project_id: str, dataset_id: str, table_
     except Exception as e:
         print(f"Error uploading data to BigQuery: {e}")
 
-# --- MAIN EXECUTION ---
 if __name__ == "__main__":
     
     course_material_text = extract_text_from_pdf(PDF_FILE_PATH)
@@ -85,3 +84,4 @@ if __name__ == "__main__":
             table_id=TABLE_ID,
             credentials_path=GCP_KEY
         )
+        
