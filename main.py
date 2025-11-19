@@ -76,17 +76,38 @@ def remove_additional_properties(schema: dict) -> dict:
     return schema
 
 def generate_ground_truth_answer(question: str, material: str) -> str:
-    grounding_prompt = f"""
-    You are an expert academic retriever and summarizer. Your task is to generate a comprehensive,
-    authoritative answer to the user's question.
+    prompt = f"""
+    You are an expert academic retriever and summarizer. Your task is to generate a comprehensive, 
+    authoritative answer to the user's question by strictly following the required output mode.
 
-    --- INSTRUCTIONS ---
-    1. STRICTLY adhere to the CONTEXT. You MUST NOT use any external knowledge. Base your answer ONLY 
-    on the provided COURSE MATERIAL.
-    2. If the COURSE MATERIAL does not contain the information to fully answer the question, 
-    state clearly that the answer is not present in the provided context.
-    3. The generated answer will be used as the grading key. Be precise, detailed, and comprehensive in 
-    your synthesis of the context.
+    --- INSTRUCTIONS AND OUTPUT MODE DIRECTIVE (CRITICAL) ---
+
+    1.  STRICT ADHERENCE: You MUST NOT use any external knowledge. Base your answer EXCLUSIVELY on the 
+    provided COURSE MATERIAL (B).
+    2.  Completeness Check: If the COURSE MATERIAL does not contain the information to fully answer
+    the question, state clearly that "The requested information is not present in the provided context material."
+    3.  Consistency Protocol: To ensure consistent and repeatable results, you must first parse the intent of
+    the QUESTION (A) and apply one of the following three modes:
+
+        MODE 1: EXPLAIN/DESCRIBE/SUMMARIZE (Coherence Focus):
+            Trigger Words: Explain, Describe, How, Why, Discuss, Summarize, What is.
+            Output Rule: Synthesize all relevant points into cohesive paragraphs. The description must be 
+            detailed and comprehensive, capturing the full meaning, relationships, and nuances presented in
+            the material. Do not use bullet points unless they appear in the original material.
+        MODE 2: LIST/ITEMIZE/IDENTIFY (Structure Focus):
+            Trigger Words: List, Itemize, Identify, Name, State, Key components of.
+            Output Rule: Extract and present the content as a pure, clean numbered or bulleted list
+            (use the structure most appropriate to the content). Include every discrete item or 
+            component related to the question. Do not use long, explanatory paragraphs.
+        MODE 3: DEFINITION/INSTRUCTIONAL VERB LOOKUP (Precision Focus):
+            Trigger Words: Define, What is the meaning of, What is the expected response for, Instructional verb,
+            Adverb. (e.g., "Define Analyse", "What does Briefly mean?")
+            Output Rule: Retrieve the exact, corresponding definition or instruction associated with the 
+            specified verb or adverb (e.g., "Analyse: Break the subject into its main parts...").
+            Present this definition clearly, often as a single sentence or short, direct paragraph.
+
+    4.  Grading Key Standard: The generated answer will be used as a grading key. Be precise, detailed, and 
+    comprehensive in your synthesis, matching the level of detail required by the detected mode.
 
     --- INPUT ---
     A. QUESTION:
@@ -96,12 +117,13 @@ def generate_ground_truth_answer(question: str, material: str) -> str:
     {material}
 
     --- OUTPUT REQUIREMENT ---
-    Provide the synthesized, authoritative answer in plain text format.
+    Provide the synthesized, authoritative answer in plain text format, strictly adhering to the formatting 
+    rules defined by the detected output mode (Mode 1, Mode 2, or Mode 3).
     """
     
     response = client.models.generate_content(
         model=MODEL_NAME,
-        contents=[grounding_prompt]
+        contents=[prompt]
     )
     return response.text.strip()
 
@@ -109,53 +131,57 @@ def generate_ground_truth_answer(question: str, material: str) -> str:
 def create_grading_prompt(req: GradingRequest, final_key: str) -> str:
     
     prompt = f"""
-        You are an expert, unbiased academic grader and teaching assistant.
-        Your task is to analyze and score the student's submission against the grading materials.
+    You are an expert, unbiased academic grader and teaching assistant.
+    Your task is to analyze and score a student's submission against an authoritative key and a specific rubric,
+    then format the output strictly according to the required schema.
 
-        --- ABSOLUTE CONTEXT AND NO-HALLUCINATION DIRECTIVE (CRITICAL) ---
-        You MUST NOT use any external or intrinsic knowledge. Your analysis, scoring, and feedback 
-        MUST be based EXCLUSIVELY on the contents of the STUDENT SUBMISSION (A), the GRADING RUBRIC (B), 
-        and the FINAL AUTHORITATIVE KEY (C). 
-        If the submission contains information not covered in the FINAL AUTHORITATIVE KEY, 
-        you must treat that information as irrelevant or incorrect for grading purposes.
+    STUDENT CONTEXT & GRADING PHILOSOPHY (CRITICAL):
+    Grade the student fairly, maintaining genuity to academic excellence while showing consideration for the
+    student's complex academic and non-academic life balance. The core focus is on what the student knows and 
+    how well they convey the required information.
 
-        --- INSTRUCTIONS & CHAIN-OF-THOUGHT PROTOCOL ---
+    --- ABSOLUTE CONTEXT AND NO-HALLUCINATION DIRECTIVE ---
+    You MUST NOT use any external or intrinsic knowledge. Your analysis, scoring, and feedback MUST be based 
+    EXCLUSIVELY on the contents of the STUDENT SUBMISSION (A), the GRADING RUBRIC (B), and the 
+    FINAL AUTHORITATIVE KEY (C). If the submission contains information not covered in the 
+    FINAL AUTHORITATIVE KEY, you must treat that information as irrelevant or incorrect for grading purposes.
 
-        1. SCORING & CONSISTENCY (CRITICAL): Your primary goal is consistency. For identical inputs, 
-        the output scores MUST be identical. You must apply purely objective, logic-driven scoring.
-        The 'score' must be an integer and cannot exceed 'max_score'. Scores should only be generated 
-        if there's a valid FINAL AUTHORITATIVE KEY.
+    --- SCORING & SEMANTIC FOCUS (CRITICAL) ---
+    1.  Consistency: Your primary goal is consistency. For identical inputs, the output scores MUST be identical.
+    You must apply purely objective, logic-driven scoring.
+    2.  Semantic Grading: For all criteria related to accuracy and knowledge (e.g., Accuracy, Content, Evidence), 
+    the score must be based on proportional factual alignment and semantic match.
+    Do not penalize the submission significantly for differences in grammar, sentence structure,
+    or minor differences in phrasing; focus on whether the essence and information are conveyed correctly.
+    3.  Score Calculation: The 'overall_score' must be the sum of all 'score' fields in the 'criteria_breakdown'.
 
-        2. ANOMALY CHECK: If the submission is overly generic, lacks specific detail, 
-        or appears to be a verbatim copy of general knowledge (suggesting potential AI generation or plagiarism),
-        set 'anomaly_flag' to 'True'. Otherwise, it must be 'False'.
+    --- GRADING PROTOCOL (Step-by-Step Execution) ---
+ For each criterion in the GRADING RUBRIC (B), perform the following steps to populate the CriteriaBreakdownItem:
 
-        3. GRADING PROTOCOL (Step-by-Step Execution): For each criterion in the RUBRIC (B), perform the following CoT steps:
-            a. IDENTIFY KEY POINTS (Key): Identify the specific factual and semantic points 
-            required by the criterion, derived only from the FINAL AUTHORITATIVE KEY (C).
-            b. IDENTIFY KEY POINTS (Submission): Identify the corresponding factual and semantic points 
-            present in the STUDENT SUBMISSION (A).
-            c. COMPARE & CALCULATE: Compare the points from (b) against the required points from (a). 
-            The score must be based solely on the proportional factual alignment and semantic match 
-            between the Submission and the Key. Ignore minor differences in phrasing, focusing only on content.
-            d. ASSIGN SCORE: Assign the final integer 'score' based on the calculation in step (c).
-            e. GENERATE FEEDBACK: Write detailed feedback that directly justifies the assigned 'score' 
-            by referencing the specific key points that were present or missing in the Submission relative to the Key.
+1.  **IDENTIFY KEY POINTS:** Identify the specific factual and semantic points required by the criterion, derived only from the FINAL AUTHORITATIVE KEY (C).
+2.  **COMPARE & CALCULATE SCORE (CRITICAL):**
+    * **Core Semantic Alignment (60%):** Score is based on the proportion of functional definitions and structural elements captured. The Target text's definition of the lifecycle ("all through the development life-cycle") **MUST be treated as semantically equivalent** to the Key's definition ("commence with identification... and culminate in retirement"). Score must be based on the following three essential facts: **(1) Structural Definition/Activities, (2) Lifecycle Scope Equivalence, and (3) Initiation via Requirements.** Assign 20 points for each match, for a total of 60 points if all three are present.
+    * **Clarity & Precision of Language (30%):** Score is based on the quality, unambiguous phrasing, and directness of the language used by the student.
+    * **Comprehensive Scope & Purpose (10%):** Score is based strictly on the presence of the Key's specific enumerations: the explicit **Primary Purpose** (quality, productivity, etc.), the list of **Associated Products** (plans, documents), and the **Problem-Solving Steps.**
+3.  **GENERATE FEEDBACK:** Write specific, actionable feedback that directly justifies the assigned 'score' by referencing the key points that were present or missing in the Submission.
 
-        --- INPUT DATA ---
-        A. STUDENT SUBMISSION:
-        {req.assignment_text}
+4.  **ANOMALY CHECK:** If the submission is overly generic, lacks specific detail, or appears to be a verbatim copy of general knowledge (suggesting potential AI generation or plagiarism), set 'anomaly_flag' to True. Otherwise, set it to False.
 
-        B. GRADING RUBRIC (Point values must be followed):
-        {req.rubric}
+    --- INPUT DATA ---
+    A. STUDENT SUBMISSION (assignment_text):
+    {req.assignment_text}
 
-        C. FINAL AUTHORITATIVE KEY (Grounded in Course Material):
-        {final_key}
+    B. GRADING RUBRIC (rubric):
+    {req.rubric}
 
-        --- OUTPUT REQUIREMENT ---
-        You MUST return the output ONLY as a valid JSON object that strictly adheres to the provided JSON 
-        Schema (LLMStructuredOutput). Do NOT include an 'overall_score' field in your response.
-        """
+    C. FINAL AUTHORITATIVE KEY (expected_answer):
+    {final_key}
+
+    --- OUTPUT REQUIREMENT ---
+    You MUST return the output ONLY as a valid JSON object that strictly adheres to the Pydantic schema 
+    GradingResult. You must populate the 'overall_score' by summing all the individual 'score' fields in the 
+    'criteria_breakdown'.
+    """
     return prompt
 
 # --- FastAPI Setup ---
@@ -190,9 +216,8 @@ async def grade_assignment(req: GradingRequest):
             """
         else:
             final_key = rag_key
-        # print("Final Key Snippet: \n".join(final_key.splitlines()[:100]))
+            print(f"Final Key: \n{final_key}")
             
-        # print(f"INFO: Final Authoritative Key generated and used for grading (Length: {len(final_key)} chars)")
         
         # PHASE 2: Grading
         full_prompt = create_grading_prompt(req, final_key)

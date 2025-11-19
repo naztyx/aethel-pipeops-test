@@ -1,6 +1,7 @@
 from google.cloud import bigquery
 from google.oauth2 import service_account
 from dotenv import load_dotenv
+import json
 import os
 
 load_dotenv()
@@ -9,11 +10,12 @@ load_dotenv()
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")  
 TABLE_ID = "cit_703"
-GCP_KEY = os.getenv("GCP_KEY")
+GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 
 def retrieve_course_material_text(project_id, dataset_id, table_id, credentials_path):
     
-    credentials = service_account.Credentials.from_service_account_file(credentials_path)
+    # credentials = service_account.Credentials.from_service_account_file(credentials_path)
+    credentials = service_account.Credentials.from_service_account_info(GCP_KEY)
     client = bigquery.Client(project=project_id, credentials=credentials)
     
     table_full_id = f"{project_id}.{dataset_id}.{table_id}"
