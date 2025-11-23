@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 import json
 import os
 
-# load_dotenv()
+load_dotenv()
 
 # --- CONFIGURATION ---   
 PROJECT_ID = os.getenv("PROJECT_ID") 
@@ -12,9 +12,8 @@ DATASET_ID = os.getenv("DATASET_ID")
 TABLE_ID = "cit_703"
 GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 
-def retrieve_course_material_text(project_id, dataset_id, table_id, credentials_path):
+def retrieve_course_material_text(project_id, dataset_id, table_id):
     
-    # credentials = service_account.Credentials.from_service_account_file(credentials_path)
     credentials = service_account.Credentials.from_service_account_info(GCP_KEY)
     client = bigquery.Client(project=project_id, credentials=credentials)
     
@@ -39,6 +38,5 @@ def retrieve_course_material_text(project_id, dataset_id, table_id, credentials_
 retrieved_texts = retrieve_course_material_text(
     PROJECT_ID,
     DATASET_ID,
-    TABLE_ID,
-    GCP_KEY
+    TABLE_ID
 )

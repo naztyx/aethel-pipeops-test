@@ -6,13 +6,19 @@ from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 from dotenv import load_dotenv
-from util.retrieve_ref_from_bq import retrieved_texts
+from google.cloud import bigquery
+from google.oauth2 import service_account
 
-# load_dotenv() #comment out before deploying to Cloud Run
+load_dotenv() #comment out before deploying to Cloud Run
 
 # --- Configuration ---
 API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL_NAME = os.getenv("MODEL_NAME")
+MODEL_NAME = os.getenv("MODEL_NAME")
+PROJECT_ID = os.getenv("PROJECT_ID") 
+DATASET_ID = os.getenv("DATASET_ID")
+TABLE_ID = "questions_and_answers"
+GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 
 if not API_KEY:
     print("FATAL: GEMINI_API_KEY not found. Please set it in .env or environment.")
@@ -22,6 +28,8 @@ print(f"INFO: Application configured to use model: {MODEL_NAME}")
 # Initialize Gemini Client
 try:
     client = genai.Client(api_key=API_KEY)
+    credentials = service_account.Credentials.from_service_account_info(GCP_KEY)
+    bq = bigquery.Client(project=PROJECT_ID, credentials=credentials)
 except Exception as e:
     print(f"Error initializing Gemini client: {e}")
     client = None
@@ -58,9 +66,6 @@ class GradingResult(BaseModel):
 
 # --- Core Logic Helper Functions ---
 
-# get content of pdf for contextual reference
-course_material_text = retrieved_texts
-
 # enforce returned json adheres strictly to defined structure
 def remove_additional_properties(schema: dict) -> dict:
     if isinstance(schema, dict):
@@ -75,58 +80,13 @@ def remove_additional_properties(schema: dict) -> dict:
         
     return schema
 
-def generate_ground_truth_answer(question: str, material: str) -> str:
-    prompt = f"""
-    You are an expert academic retriever and summarizer. Your task is to generate a comprehensive, 
-    authoritative answer to the user's question by strictly following the required output mode.
-
-    --- INSTRUCTIONS AND OUTPUT MODE DIRECTIVE (CRITICAL) ---
-
-    1.  STRICT ADHERENCE: You MUST NOT use any external knowledge. Base your answer EXCLUSIVELY on the 
-    provided COURSE MATERIAL (B).
-    2.  Completeness Check: If the COURSE MATERIAL does not contain the information to fully answer
-    the question, state clearly that "The requested information is not present in the provided context material."
-    3.  Consistency Protocol: To ensure consistent and repeatable results, you must first parse the intent of
-    the QUESTION (A) and apply one of the following three modes:
-
-        MODE 1: EXPLAIN/DESCRIBE/SUMMARIZE (Coherence Focus):
-            Trigger Words: Explain, Describe, How, Why, Discuss, Summarize, What is.
-            Output Rule: Synthesize all relevant points into cohesive paragraphs. The description must be 
-            detailed and comprehensive, capturing the full meaning, relationships, and nuances presented in
-            the material. Do not use bullet points unless they appear in the original material.
-        MODE 2: LIST/ITEMIZE/IDENTIFY (Structure Focus):
-            Trigger Words: List, Itemize, Identify, Name, State, Key components of.
-            Output Rule: Extract and present the content as a pure, clean numbered or bulleted list
-            (use the structure most appropriate to the content). Include every discrete item or 
-            component related to the question. Do not use long, explanatory paragraphs.
-        MODE 3: DEFINITION/INSTRUCTIONAL VERB LOOKUP (Precision Focus):
-            Trigger Words: Define, What is the meaning of, What is the expected response for, Instructional verb,
-            Adverb. (e.g., "Define Analyse", "What does Briefly mean?")
-            Output Rule: Retrieve the exact, corresponding definition or instruction associated with the 
-            specified verb or adverb (e.g., "Analyse: Break the subject into its main parts...").
-            Present this definition clearly, often as a single sentence or short, direct paragraph.
-
-    4.  Grading Key Standard: The generated answer will be used as a grading key. Be precise, detailed, and 
-    comprehensive in your synthesis, matching the level of detail required by the detected mode.
-
-    --- INPUT ---
-    A. QUESTION:
-    {question}
-
-    B. COURSE MATERIAL (CONTEXT):
-    {material}
-
-    --- OUTPUT REQUIREMENT ---
-    Provide the synthesized, authoritative answer in plain text format, strictly adhering to the formatting 
-    rules defined by the detected output mode (Mode 1, Mode 2, or Mode 3).
+def fetch_existing_qna():
+    query = f"""
+        SELECT question, answer FROM `{PROJECT_ID}.{DATASET_ID}.{TABLE_ID}`
     """
-    
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=[prompt]
-    )
-    return response.text.strip()
+    result = bq.query(query).result()
 
+    return {row.question: row.answer for row in result}
 
 def create_grading_prompt(req: GradingRequest, final_key: str) -> str:
     
@@ -211,7 +171,8 @@ async def grade_assignment(req: GradingRequest):
 
     try:
         # PHASE 1: Generate Ground Truth from Course Material (RAG)
-        rag_key = generate_ground_truth_answer(req.question, course_material_text)
+        rag_key_dict = fetch_existing_qna()
+        rag_key = rag_key_dict[req.question] if req.question in rag_key_dict else f"No Answer generated for this QUestion: {req.question}."
 
         # 2. Combine RAG key with optional Lecturer's Key if provided
         if req.expected_answer:

@@ -16,7 +16,6 @@ TABLE_ID = "cit_703"
 GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 PDF_FILE_PATH = "data\\CIT 703.pdf"
 
-# --- 1. PDF EXTRACTION FUNCTION ---
 def extract_text_from_pdf(pdf_path: str) -> str:
     try:
         reader = PdfReader(pdf_path)
@@ -30,8 +29,8 @@ def extract_text_from_pdf(pdf_path: str) -> str:
         print(f"Error reading PDF file {pdf_path}: {e}")
         return ""
 
-# --- 2. BIGQUERY UPLOAD FUNCTION ---
-def upload_data_to_bigquery(data: list, project_id: str, dataset_id: str, table_id: str, credentials_path: str):
+
+def upload_data_to_bigquery(data: list, project_id: str, dataset_id: str, table_id: str):
     try:
         # credentials = service_account.Credentials.from_service_account_file(credentials_path)
         credentials = service_account.Credentials.from_service_account_info(GCP_KEY)
@@ -81,7 +80,6 @@ if __name__ == "__main__":
             data=[document_record], 
             project_id=PROJECT_ID,
             dataset_id=DATASET_ID,
-            table_id=TABLE_ID,
-            credentials_path=GCP_KEY
+            table_id=TABLE_ID
         )
         
