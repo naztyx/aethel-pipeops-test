@@ -8,8 +8,12 @@ from google.genai import types
 from dotenv import load_dotenv
 from google.cloud import bigquery
 from google.oauth2 import service_account
+from google.genai.errors import ResourceExhaustedError, PermissionDeniedError
+import logging
 
-load_dotenv() #comment out before deploying to Cloud Run
+load_dotenv() 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
 
 # --- Configuration ---
 API_KEY = os.getenv("GEMINI_API_KEY")
@@ -21,9 +25,9 @@ TABLE_ID = "questions_and_answers"
 GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 
 if not API_KEY:
-    print("FATAL: GEMINI_API_KEY not found. Please set it in .env or environment.")
+    logging.critical("FATAL: GEMINI_API_KEY not found. Please set it in .env or environment.")
     
-print(f"INFO: Application configured to use model: {MODEL_NAME}")
+logging.info(f"INFO: Application configured to use model: {MODEL_NAME}") 
 
 # Initialize Gemini Client
 try:
@@ -31,7 +35,7 @@ try:
     credentials = service_account.Credentials.from_service_account_info(GCP_KEY)
     bq = bigquery.Client(project=PROJECT_ID, credentials=credentials)
 except Exception as e:
-    print(f"Error initializing Gemini client: {e}")
+    logging.error(f"Error initializing Gemini client: {e}") 
     client = None
 
 # --- Application Models ---
@@ -183,7 +187,7 @@ async def grade_assignment(req: GradingRequest):
             """
         else:
             final_key = rag_key
-            print(f"Final Key: \n{final_key}")
+            logging.info(f"Final Authoritative Key generated and used for grading (Length: {len(final_key)} chars)")
             
         
         # PHASE 2: Grading
@@ -210,7 +214,7 @@ async def grade_assignment(req: GradingRequest):
             llm_output = LLMStructuredOutput(**parsed_result)
 
         except (json.JSONDecodeError, ValueError) as e:
-            print(f"Failed to parse AI response: {e}. Raw response: {response.text}")
+            logging.error(f"AI returned invalid JSON structure: {e}. Raw response: {response.text}")
             raise HTTPException(
                 status_code=500,
                 detail=f"AI returned invalid JSON structure: {e}"
@@ -240,9 +244,9 @@ async def grade_assignment(req: GradingRequest):
         return final_result
 
     except Exception as e:
-        print(f"An error occurred during AI grading: {e}")
+        logging.error(f"An unexpected error occurred during AI grading: {e}")
         raise HTTPException(status_code=500, detail=f"Internal Server Error during AI call: {e}")
 
 if __name__ == "__main__":
-    print("Starting Uvicorn server...")
+    logging.info("Starting Uvicorn server...")
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
