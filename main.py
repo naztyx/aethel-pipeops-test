@@ -8,7 +8,6 @@ from google.genai import types
 from dotenv import load_dotenv
 from google.cloud import bigquery
 from google.oauth2 import service_account
-from google.genai.errors import ResourceExhaustedError, PermissionDeniedError
 import logging
 
 load_dotenv() 
