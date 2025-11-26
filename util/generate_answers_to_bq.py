@@ -6,7 +6,7 @@ from google import genai
 import json
 from google.genai import types
 
-load_dotenv() #comment out before deploying to Cloud Run
+load_dotenv()
 
 # --- Configuration ---
 API_KEY = os.getenv("GEMINI_API_KEY")
@@ -14,9 +14,7 @@ MODEL_NAME = os.getenv("MODEL_NAME")
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")
 TABLE_ID = "questions_and_answers"
-# STORE = "fileSearchStores/cit703store-6c5mi0asuqdt"
-# MAX_CONCURRENCY = 20 ## the number of simultaneous RAG calls can made at a time
-GCP_KEY = json.loads(os.getenv("GCP_KEY"))
+GCP_KEY = json.loads(os.getenv("GCP_KEY")) # pyright: ignore[reportArgumentType]
 
 if not API_KEY:
     print("FATAL: GEMINI_API_KEY not found. Please set it in .env or environment.")

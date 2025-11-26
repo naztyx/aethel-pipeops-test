@@ -1,0 +1,78 @@
+services:
+  # Main FastAPI application
+  aethel-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - PYTHONPATH=/app
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+    depends_on:
+      - bigquery-emulator
+    networks:
+      - aethel-network
+
+  # BigQuery emulator for local development
+  bigquery-emulator:
+    image: ghcr.io/goccy/bigquery-emulator:latest
+    ports:
+      - "9050:9050"
+      - "9060:9060"
+    environment:
+      - PROJECT_ID=ai-assessment-copilot
+    command: >
+      bigquery-emulator
+      --host=0.0.0.0
+      --port=9050
+      --rest-port=9060
+      --project=ai-assessment-copilot
+      --dataset=ai_assessment_dataset
+    volumes:
+      - bigquery_data:/opt/bigquery-emulator/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9060/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - aethel-network
+
+  # Development tools container (optional)
+  dev-tools:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONPATH=/app
+    env_file:
+      - .env
+    command: tail -f /dev/null
+    profiles:
+      - development
+    networks:
+      - aethel-network
+
+volumes:
+  bigquery_data:
+    driver: local
+  logs:
+    driver: local
+
+networks:
+  aethel-network:
+    driver: bridge

@@ -16,15 +16,30 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 
 # --- Configuration ---
 API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL_NAME = os.getenv("MODEL_NAME")
-MODEL_NAME = os.getenv("MODEL_NAME")
+MODEL_NAME = os.getenv("MODEL_NAME", "gemini-2.5-flash")
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")
 TABLE_ID = "questions_and_answers"
-GCP_KEY = json.loads(os.getenv("GCP_KEY"))
 
+# Validate required environment variables
 if not API_KEY:
     logging.critical("FATAL: GEMINI_API_KEY not found. Please set it in .env or environment.")
+    raise ValueError("GEMINI_API_KEY is required")
+
+if not PROJECT_ID:
+    logging.critical("FATAL: PROJECT_ID not found. Please set it in .env or environment.")
+    raise ValueError("PROJECT_ID is required")
+
+if not DATASET_ID:
+    logging.critical("FATAL: DATASET_ID not found. Please set it in .env or environment.")
+    raise ValueError("DATASET_ID is required")
+
+gcp_key_str = os.getenv("GCP_KEY")
+if not gcp_key_str:
+    logging.critical("FATAL: GCP_KEY not found. Please set it in .env or environment.")
+    raise ValueError("GCP_KEY is required")
+
+GCP_KEY = json.loads(gcp_key_str)
     
 logging.info(f"INFO: Application configured to use model: {MODEL_NAME}") 
 
@@ -160,7 +175,29 @@ app = FastAPI(
     description="AETHEL: Advanced Educational Text and High-Integrity Evaluation Layer\nA high-performance API using FastAPI and Google's Generative AI models for instant, consistent, grounded assignment grading."
 )
 
-# --- API Endpoint ---
+# --- API Endpoints ---
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint for container orchestration"""
+    try:
+        # Check if AI client is available
+        if not client:
+            return {"status": "unhealthy", "reason": "AI client not initialized"}
+        
+        # Check BigQuery connection
+        bq.query("SELECT 1").result()
+        
+        return {
+            "status": "healthy",
+            "timestamp": "2024-01-01T00:00:00Z",
+            "services": {
+                "gemini_ai": "connected" if client else "disconnected",
+                "bigquery": "connected"
+            }
+        }
+    except Exception as e:
+        return {"status": "unhealthy", "reason": str(e)}
 
 @app.post("/grade", response_model=GradingResult)
 async def grade_assignment(req: GradingRequest):

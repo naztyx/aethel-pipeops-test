@@ -13,7 +13,7 @@ import json
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")
 TABLE_ID = "cit_703"
-GCP_KEY = json.loads(os.getenv("GCP_KEY"))
+GCP_KEY = json.loads(os.getenv("GCP_KEY")) # type: ignore
 PDF_FILE_PATH = "data\\CIT 703.pdf"
 
 def extract_text_from_pdf(pdf_path: str) -> str:

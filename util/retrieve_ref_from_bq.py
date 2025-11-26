@@ -10,7 +10,7 @@ load_dotenv()
 PROJECT_ID = os.getenv("PROJECT_ID") 
 DATASET_ID = os.getenv("DATASET_ID")  
 TABLE_ID = "cit_703"
-GCP_KEY = json.loads(os.getenv("GCP_KEY"))
+GCP_KEY = json.loads(os.getenv("GCP_KEY")) # type: ignore
 
 def retrieve_course_material_text(project_id, dataset_id, table_id):
     
