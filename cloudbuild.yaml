@@ -1,0 +1,60 @@
+# Cloud Build configuration for Aethel AI Grading API
+steps:
+  # Build the Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args: [
+      'build',
+      '-t', 'gcr.io/$PROJECT_ID/aethel-api:$COMMIT_SHA',
+      '-t', 'gcr.io/$PROJECT_ID/aethel-api:latest',
+      '.'
+    ]
+    id: 'build-image'
+
+  # Push the Docker image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/aethel-api:$COMMIT_SHA']
+    id: 'push-image-sha'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/aethel-api:latest']
+    id: 'push-image-latest'
+
+  # Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'gcloud'
+    args: [
+      'run', 'deploy', 'aethel-api',
+      '--image', 'gcr.io/$PROJECT_ID/aethel-api:$COMMIT_SHA',
+      '--region', 'us-central1',
+      '--platform', 'managed',
+      '--allow-unauthenticated',
+      '--port', '8080',
+      '--memory', '2Gi',
+      '--cpu', '2',
+      '--max-instances', '10',
+      '--min-instances', '0',
+      '--concurrency', '80',
+      '--timeout', '300',
+      '--service-account', 'ai-assessment-service-acco-928@ai-assessment-copilot.iam.gserviceaccount.com',
+      '--set-env-vars', 'MODEL_NAME=gemini-2.5-flash,PROJECT_ID=ai-assessment-copilot,DATASET_ID=ai_assessment_dataset',
+      '--set-secrets', 'GEMINI_API_KEY=aethel-secrets:GEMINI_API_KEY,GCP_KEY=aethel-secrets:GCP_KEY'
+    ]
+    id: 'deploy-to-cloudrun'
+
+# Images to be pushed to Container Registry
+images:
+  - 'gcr.io/$PROJECT_ID/aethel-api:$COMMIT_SHA'
+  - 'gcr.io/$PROJECT_ID/aethel-api:latest'
+
+# Build options
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+# Timeout for the entire build
+timeout: '1200s'
+
+# Substitutions (can be overridden)
+substitutions:
+  _REGION: 'us-central1'
+  _SERVICE_NAME: 'aethel-api'

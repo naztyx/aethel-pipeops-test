@@ -284,5 +284,6 @@ async def grade_assignment(req: GradingRequest):
         raise HTTPException(status_code=500, detail=f"Internal Server Error during AI call: {e}")
 
 if __name__ == "__main__":
-    logging.info("Starting Uvicorn server...")
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    port = int(os.getenv("PORT", 8000))
+    logging.info(f"Starting Uvicorn server on port {port}...")
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
