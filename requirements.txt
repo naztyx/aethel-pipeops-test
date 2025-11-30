@@ -9,3 +9,8 @@ pypdf
 pandas
 requests
 typing-extensions
+pytest
+pytest-asyncio
+pytest-cov
+httpx
+unittest-mock
